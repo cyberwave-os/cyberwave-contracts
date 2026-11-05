@@ -605,6 +605,22 @@ contracts:
         # against the frame_poses fixture.
         sync: field_names
 
+  # Reported state on the twin telemetry topic, identified by it like
+  # frame_poses above. One topic carries a family of *Payload messages told
+  # apart by a `type` string, kept out of a proto3 enum because Vector reads
+  # the topic alongside the Django consumer.
+  #
+  # No mirrors: the edge driver and SDK publishers are checked against nothing
+  # today, so they stay unindexed rather than recorded as an unverified copy.
+  - id: twin.telemetry.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/telemetry.proto
+    # The consumer: dispatches on `type` to the per-event Celery tasks.
+    python_source: cyberwave-backend/src/app/mqtt_consumer.py
+    mirrors: []
+
   # --- Sections ---------------------------------------------------------------
   #
   # A section contract describes one part of a stored JSON field rather than a

@@ -35,6 +35,7 @@ class CommonContractIdV1(
             "simulation_policy_manifest.v1",
             "telemetry.frame_poses.v1",
             "twin.command_response.v1",
+            "twin.telemetry.v1",
         ]
     ]
 ):
