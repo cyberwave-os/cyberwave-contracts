@@ -605,6 +605,23 @@ contracts:
         # against the frame_poses fixture.
         sync: field_names
 
+  # IMU samples, the same proto-owned recorded topic as frame_poses. The golden
+  # payload is common/protobuf/fixtures/mqtt/twin/v1/imu.json.
+  - id: telemetry.imu.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/imu.proto
+    # TwinImuPayload, a Pydantic reading of the contract. Documentation only:
+    # nothing validates incoming messages with it.
+    python_source: cyberwave-backend/src/lib/mqtt_schemas.py
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/mqtt/__init__.py
+        language: python
+        # publish_imu; tests/test_publish_imu.py checks it against the imu
+        # fixture.
+        sync: field_names
+
   # Reported state on the twin telemetry topic, identified by it like
   # frame_poses above. One topic carries a family of *Payload messages told
   # apart by a `type` string, kept out of a proto3 enum because Vector reads

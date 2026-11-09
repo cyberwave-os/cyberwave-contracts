@@ -70,7 +70,7 @@ from cyberwave_contracts.source_type import (
     source_types_where,
 )
 
-__version__ = "0.1.5"
+__version__ = "0.1.6"
 
 __all__ = [
     "MANIFEST_PATH",
