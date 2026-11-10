@@ -396,6 +396,11 @@ contracts:
         # Checked by cyberwave-backend/src/lib/tests/test_contract_manifest.py,
         # which requires every required field name to appear in the publisher.
         sync: field_names
+      - path: cyberwave-contracts/cyberwave_contracts/flight_state.py
+        language: python
+        # The simulators' publisher (MuJoCo and Isaac share it). Checked by
+        # cyberwave-contracts/tests/test_flight_state.py against the schema.
+        sync: field_names
 
   - id: twin.battery.v1
     kind: topic
