@@ -314,16 +314,13 @@ ISAAC_ONLY_TIMING_FIELDS: frozenset[str] = frozenset(
     }
 )
 
-#: The timing fields each backend honours. Isaac has no range "self-hit
-#: fallback": its ray sensors are RTX/PhysX scene queries that already exclude
-#: the emitting body, so the MuJoCo re-cast switch has no meaning there. Nor does
-#: it have the colour-camera size cap: Isaac renders each camera on its own
-#: clock at the size the sensor declares.
+#: The timing fields each backend honours. Isaac honours every MuJoCo field:
+#: its ray sensors skip (or, with the fallback, see past) the emitting robot's
+#: own geometry, and its colour cameras take the same size cap.
 TIMING_FIELDS_BY_BACKEND: Mapping[str, frozenset[str]] = {
     BACKEND_MUJOCO: frozenset(TIMING_FIELDS) - ISAAC_ONLY_TIMING_FIELDS,
     BACKEND_MUJOCO_WARP: frozenset(TIMING_FIELDS) - ISAAC_ONLY_TIMING_FIELDS,
-    BACKEND_ISAAC: frozenset(TIMING_FIELDS)
-    - {TIMING_RANGE_SELF_HIT_FALLBACK, TIMING_FULL_CAMERA_RESOLUTION},
+    BACKEND_ISAAC: frozenset(TIMING_FIELDS),
 }
 
 #: Field -> inclusive integer bounds. The iteration bounds are PhysX's own

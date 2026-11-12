@@ -70,6 +70,10 @@ RECORD_KINDS: tuple[str, ...] = (
 #: Lifecycle event that marks a complete trace, and the one that bumps the epoch.
 STOP_EVENT = "stop"
 RESET_EVENT = "reset"
+#: Lifecycle events of a live external force (``entity_id``, ``force``) and a live
+#: timestep change (``dt``): a replay applies them at their ``sim_time``.
+EXTERNAL_FORCE_EVENT = "external_force"
+TIMESTEP_EVENT = "timestep"
 
 #: Field patterns that are always compared exactly, on top of the header's
 #: ``tolerances.exact_fields``. Patterns are ``fnmatch`` over ``<kind>.<dotted path>``.

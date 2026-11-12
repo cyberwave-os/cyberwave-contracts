@@ -733,25 +733,20 @@ def test_timing_rejects_unknown_and_backend_unsupported_keys() -> None:
         sim.normalize_timing("mujoco", {"integrator": "RK4"})
     assert exc.value.code == sim.ERROR_PARAMETER_UNSUPPORTED
     assert "integrator" in exc.value.detail
-    with pytest.raises(sim.SimulationContractError) as exc:
-        sim.normalize_timing("isaac", {"range_self_hit_fallback": False})
-    assert exc.value.code == sim.ERROR_PARAMETER_UNSUPPORTED
-    # MuJoCo honours it, including the meaningful False.
-    assert sim.normalize_timing("mujoco", {"range_self_hit_fallback": False}) == {
-        "range_self_hit_fallback": False
-    }
+    # Every backend honours it, including the meaningful False.
+    for backend in ("mujoco", "isaac"):
+        assert sim.normalize_timing(backend, {"range_self_hit_fallback": False}) == {
+            "range_self_hit_fallback": False
+        }
 
 
-def test_full_camera_resolution_is_a_mujoco_boolean_isaac_refuses() -> None:
-    for backend in ("mujoco", "mujoco_warp"):
+def test_full_camera_resolution_is_a_boolean_every_backend_honours() -> None:
+    for backend in ("mujoco", "mujoco_warp", "isaac"):
         assert sim.normalize_timing(backend, {"full_camera_resolution": True}) == {
             "full_camera_resolution": True
         }
         # Absent and None mean "keep the plant's cap"; neither is sent on.
         assert sim.normalize_timing(backend, {"full_camera_resolution": None}) == {}
-    with pytest.raises(sim.SimulationContractError) as exc:
-        sim.normalize_timing("isaac", {"full_camera_resolution": True})
-    assert exc.value.code == sim.ERROR_PARAMETER_UNSUPPORTED
     assert sim.TIMING_FULL_CAMERA_RESOLUTION in sim.TIMING_FIELDS
     # Only a real boolean: 1 and "true" are not.
     for bad in (1, "true"):
