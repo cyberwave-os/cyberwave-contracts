@@ -63,8 +63,8 @@ class EnvironmentSettingsGeoV1(BaseModel):
         min_length=1,
         description="UUID of the user who set the georeference.",
     )
-    source: Literal["manual"] = Field(
+    source: Literal["manual", "map_data"] = Field(
         ...,
         json_schema_extra={"readOnly": True},
-        description="How the georeference was set.",
+        description="How the georeference was set: manual by a person, map_data by an environment generated from a location.",
     )

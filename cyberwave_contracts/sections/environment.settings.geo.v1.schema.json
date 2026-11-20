@@ -50,9 +50,9 @@
       "description": "True-north bearing of the environment +Y axis, degrees clockwise."
     },
     "source": {
-      "enum": ["manual"],
+      "enum": ["manual", "map_data"],
       "readOnly": true,
-      "description": "How the georeference was set."
+      "description": "How the georeference was set: manual by a person, map_data by an environment generated from a location."
     },
     "anchor_status": {
       "enum": ["manual", "unverified"],
