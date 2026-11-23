@@ -5,7 +5,12 @@
   "description": "A flight plan for an aircraft: a planned home (launch point) and an ordered list of mission items. It carries the operator's intent only; the vehicle's flight envelope (bank limit, airspeeds, endurance, loiter radius, RTL altitude) comes from the twin's capabilities, never from the plan. Item semantics follow MAVLink mission commands as ArduPilot and PX4 fly them: waypoint (MAV_CMD_NAV_WAYPOINT), loiter_time (MAV_CMD_NAV_LOITER_TIME, flown at the autopilot's default loiter radius), loiter_turns (MAV_CMD_NAV_LOITER_TURNS, whole turns), loiter_unlimited (MAV_CMD_NAV_LOITER_UNLIM, ends the mission), return_to_launch (MAV_CMD_NAV_RETURN_TO_LAUNCH, ends the mission) and land_start (MAV_CMD_DO_LAND_START, a marker where a landing sequence begins). Positioned items need latitude, longitude and an altitude (their own altitude_m or the mission's default_altitude_m); per-type rules beyond the shape are enforced by the platform's plan validation.",
   "type": "object",
   "additionalProperties": true,
-  "required": ["contract", "name", "home", "items"],
+  "required": [
+    "contract",
+    "name",
+    "home",
+    "items"
+  ],
   "properties": {
     "contract": {
       "const": "aerial.mission.v1"
@@ -19,7 +24,11 @@
     },
     "altitude_reference": {
       "type": "string",
-      "enum": ["home", "amsl", "terrain"],
+      "enum": [
+        "home",
+        "amsl",
+        "terrain"
+      ],
       "default": "home",
       "description": "What item altitudes are measured from. home: metres above the planned home (MAV_FRAME_GLOBAL_RELATIVE_ALT). amsl: metres above mean sea level (MAV_FRAME_GLOBAL). terrain: metres above the terrain under the item (MAV_FRAME_GLOBAL_TERRAIN_ALT)."
     },
@@ -43,6 +52,10 @@
         "$ref": "#/$defs/missionItem"
       },
       "description": "Mission items in flight order. At least one must be positioned. Nothing may follow return_to_launch or loiter_unlimited."
+    },
+    "camera_roi": {
+      "$ref": "#/$defs/missionHome",
+      "description": "Optional fixed camera/gimbal point of interest, with absolute MSL altitude. Exported as DO_SET_ROI_LOCATION after the first navigation item and cleared before return to launch or mission end. Requires a compatible autopilot and configured gimbal."
     }
   },
   "$defs": {
@@ -50,7 +63,11 @@
       "type": "object",
       "additionalProperties": true,
       "description": "The planned launch point. Its altitude anchors every home-relative altitude and the terrain clearance check, so it must be orthometric (MSL), not ellipsoidal (HAE).",
-      "required": ["latitude", "longitude", "altitude_amsl_m"],
+      "required": [
+        "latitude",
+        "longitude",
+        "altitude_amsl_m"
+      ],
       "properties": {
         "latitude": {
           "type": "number",
@@ -74,7 +91,9 @@
       "type": "object",
       "additionalProperties": true,
       "description": "One mission item. Which fields apply depends on type: waypoint takes a position and optionally acceptance_radius_m; loiter_time takes a position and seconds (no radius: the autopilot's default loiter radius is flown); loiter_turns takes a position, turns and optionally radius_m and direction; loiter_unlimited takes a position and optionally radius_m and direction; return_to_launch takes nothing; land_start optionally takes a position. On waypoint and loiter items, speed_ms sets the airspeed from the leg to this item onwards.",
-      "required": ["type"],
+      "required": [
+        "type"
+      ],
       "properties": {
         "type": {
           "type": "string",
@@ -121,7 +140,10 @@
         },
         "direction": {
           "type": "string",
-          "enum": ["cw", "ccw"],
+          "enum": [
+            "cw",
+            "ccw"
+          ],
           "description": "Loiter direction, clockwise when omitted."
         },
         "acceptance_radius_m": {

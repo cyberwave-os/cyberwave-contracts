@@ -105,6 +105,10 @@ class AerialMissionV1(BaseModel):
         "home",
         description="What item altitudes are measured from. home: metres above the planned home (MAV_FRAME_GLOBAL_RELATIVE_ALT). amsl: metres above mean sea level (MAV_FRAME_GLOBAL). terrain: metres above the terrain under the item (MAV_FRAME_GLOBAL_TERRAIN_ALT).",
     )
+    camera_roi: MissionHome | None = Field(
+        None,
+        description="Optional fixed camera/gimbal point of interest, with absolute MSL altitude. Exported as DO_SET_ROI_LOCATION after the first navigation item and cleared before return to launch or mission end. Requires a compatible autopilot and configured gimbal.",
+    )
     cruise_speed_ms: Number | None = Field(
         None,
         gt=0,
