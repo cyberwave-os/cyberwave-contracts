@@ -585,10 +585,19 @@ contracts:
     schema_owner: protobuf
     id_field: topic
     proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/frame_poses.proto
-    # TwinFramePosesPayload, a Pydantic reading of the contract. Documentation
-    # only: nothing validates incoming messages with it.
-    python_source: cyberwave-backend/src/lib/mqtt_schemas.py
+    # TwinFramePosesPayload, a Pydantic reading of the contract and its
+    # to_json / from_json. The SDK encodes through a generated copy; nothing
+    # validates incoming messages with it.
+    python_source: cyberwave-contracts/cyberwave_contracts/frame_states.py
     mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/frame_states_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
       - path: cyberwave-sdks/cyberwave-python/cyberwave/mqtt/__init__.py
         language: python
         # publish_frame_poses; tests/test_publish_frame_poses.py checks it
@@ -596,9 +605,59 @@ contracts:
         sync: field_names
       - path: cyberwave-sim/mqtt/state_egress.py
         language: python
-        # _publish_frame_poses builds the payload itself, with substrate SIM
-        # and every frame GROUND_TRUTH; tests/test_state_egress.py checks it
-        # against the frame_poses fixture.
+        # _publish_frame_poses encodes through the package model, with
+        # substrate SIM and every frame GROUND_TRUTH, so there is no copy to
+        # drift; tests/test_state_egress.py decodes what it sends.
+        sync: dependency
+
+  # The rate companions of frame_poses: the same envelope, frame names and
+  # PoseProvenance, each frame entry carrying a twist (frame_twists.proto) or
+  # a linear/angular acceleration pair (frame_accelerations.proto) with its
+  # own provenance and covariance. Golden payloads: frame_twists.json and
+  # frame_accelerations.json next to frame_poses'. The sim does not publish
+  # them yet, so the SDK is the only mirror.
+  - id: telemetry.frame_twists.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/frame_twists.proto
+    # TwinFrameTwistsPayload, as TwinFramePosesPayload.
+    python_source: cyberwave-contracts/cyberwave_contracts/frame_states.py
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/frame_states_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/mqtt/__init__.py
+        language: python
+        # publish_frame_twists; tests/test_publish_frame_motion.py checks it
+        # against the frame_twists fixture.
+        sync: field_names
+
+  - id: telemetry.frame_accelerations.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/frame_accelerations.proto
+    # TwinFrameAccelerationsPayload, as TwinFramePosesPayload.
+    python_source: cyberwave-contracts/cyberwave_contracts/frame_states.py
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/frame_states_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/mqtt/__init__.py
+        language: python
+        # publish_frame_accelerations; tests/test_publish_frame_motion.py
+        # checks it against the frame_accelerations fixture.
         sync: field_names
 
   # IMU samples, the same proto-owned recorded topic as frame_poses. The golden
@@ -608,15 +667,30 @@ contracts:
     schema_owner: protobuf
     id_field: topic
     proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/imu.proto
-    # TwinImuPayload, a Pydantic reading of the contract. Documentation only:
-    # nothing validates incoming messages with it.
-    python_source: cyberwave-backend/src/lib/mqtt_schemas.py
+    # TwinImuPayload, a Pydantic reading of the contract and its to_json /
+    # from_json, beside the frame-state models. The SDK and the MuJoCo sim
+    # encode through it; nothing validates incoming messages with it.
+    python_source: cyberwave-contracts/cyberwave_contracts/frame_states.py
     mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/frame_states_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; publish_imu encodes with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
       - path: cyberwave-sdks/cyberwave-python/cyberwave/mqtt/__init__.py
         language: python
         # publish_imu; tests/test_publish_imu.py checks it against the imu
         # fixture.
         sync: field_names
+      - path: cyberwave-sim/sensors/imu.py
+        language: python
+        # sample_imu encodes through the package model, the recorded MQTT
+        # stream and the Zenoh feed alike; tests/test_imu_egress.py decodes
+        # what it sends.
+        sync: dependency
 
   # Reported state on the twin telemetry topic, identified by it like
   # frame_poses above. One topic carries a family of *Payload messages told
@@ -631,8 +705,426 @@ contracts:
     id_field: topic
     proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/telemetry.proto
     # The consumer: dispatches on `type` to the per-event Celery tasks.
+    # The Python SDK's rig clock exchange (`driver/rig.py`) also publishes
+    # `type: rig_clock` (RigClockPayload) here once a second.
     python_source: cyberwave-backend/src/app/mqtt_consumer.py
     mirrors: []
+
+  # The remaining recorded topics, proto-owned and identified by their topic
+  # like frame_poses and imu above. Each golden payload sits at the proto's path
+  # under common/protobuf/fixtures/mqtt/ and is validated against the backend
+  # model by cyberwave-backend/src/lib/tests/test_telemetry_contract_fixtures.py.
+  # A topic whose path has more than one scope (`twin/navigate`, `twin/metrics`,
+  # `environment/object`) is named after its last scope.
+  - id: telemetry.position.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/position.proto
+    # TwinPositionPayload (cyberwave_contracts.telemetry_payloads), the
+    # topic's to_json / from_json. The backend reads the topic without it;
+    # the SDK and the MuJoCo sim encode through it.
+    python_source: cyberwave-contracts/cyberwave_contracts/telemetry_payloads.py
+    # Published by update_twin_position and the MuJoCo sim's state egress.
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/telemetry_payloads_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sim/mqtt/state_egress.py
+        language: python
+        # _publish_pose encodes through the package model, so there is no copy to
+        # drift; tests/test_state_payload_goldens.py pins what it sends.
+        sync: dependency
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/mqtt/__init__.py
+        language: python
+        # update_twin_position; tests/test_publish_twin_pose_contract.py checks
+        # it against the position fixture.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/edge/base.py
+        language: python
+        # BaseEdgeNode.publish_position, checked by the same test.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-cpp/mqtt/mqtt_client.cpp
+        language: cpp
+        # update_twin_position; tests/test_mqtt_contract_fixtures.cpp checks it.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-cpp/src/cyberwave/edge/base_edge_node.cpp
+        language: cpp
+        # publish_position; tests/test_edge_contract_fixtures.cpp checks it, and
+        # pins the whole-number doubles cpprest writes as integers.
+        sync: field_names
+
+  - id: telemetry.rotation.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/rotation.proto
+    # TwinRotationPayload (cyberwave_contracts.telemetry_payloads), the
+    # topic's to_json / from_json. The backend reads the topic without it;
+    # the SDK and the MuJoCo sim encode through it.
+    python_source: cyberwave-contracts/cyberwave_contracts/telemetry_payloads.py
+    # Published beside position, with the same timestamp.
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/telemetry_payloads_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sim/mqtt/state_egress.py
+        language: python
+        # _publish_pose encodes through the package model, so there is no copy to
+        # drift; tests/test_state_payload_goldens.py pins what it sends.
+        sync: dependency
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/mqtt/__init__.py
+        language: python
+        # update_twin_rotation; tests/test_publish_twin_pose_contract.py checks
+        # it.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/edge/base.py
+        language: python
+        # BaseEdgeNode.publish_position with a rotation, checked by the same
+        # test.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-cpp/mqtt/mqtt_client.cpp
+        language: cpp
+        # update_twin_rotation; tests/test_mqtt_contract_fixtures.cpp checks it.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-cpp/src/cyberwave/edge/base_edge_node.cpp
+        language: cpp
+        # publish_position with a rotation;
+        # tests/test_edge_contract_fixtures.cpp checks it.
+        sync: field_names
+
+  - id: telemetry.scale.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/scale.proto
+    # TwinScalePayload (cyberwave_contracts.telemetry_payloads), the
+    # topic's to_json / from_json. The backend validates incoming messages
+    # with it; the SDK encodes through it.
+    python_source: cyberwave-contracts/cyberwave_contracts/telemetry_payloads.py
+    # Published by the Python SDK.
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/telemetry_payloads_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/mqtt/__init__.py
+        language: python
+        # update_twin_scale; tests/test_publish_twin_pose_contract.py checks it.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-cpp/mqtt/mqtt_client.cpp
+        language: cpp
+        # update_twin_scale; tests/test_mqtt_contract_fixtures.cpp checks it.
+        sync: field_names
+
+  - id: telemetry.gps.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/gps.proto
+    # TwinGpsPayload (cyberwave_contracts.telemetry_payloads), the
+    # topic's to_json / from_json. The backend validates incoming messages
+    # with it; the SDK encodes through it.
+    python_source: cyberwave-contracts/cyberwave_contracts/telemetry_payloads.py
+    # GPS fix, with an optional camera pose.
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/telemetry_payloads_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/mqtt/__init__.py
+        language: python
+        # update_twin_gps; tests/test_publish_gps_contract.py checks it.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/edge/base.py
+        language: python
+        # BaseEdgeNode.publish_gps, checked by the same test.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-cpp/mqtt/mqtt_client.cpp
+        language: cpp
+        # update_twin_gps; tests/test_mqtt_contract_fixtures.cpp checks it.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-cpp/src/cyberwave/edge/base_edge_node.cpp
+        language: cpp
+        # publish_gps; tests/test_edge_contract_fixtures.cpp checks it.
+        sync: field_names
+
+  - id: telemetry.edge_health.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/edge_health.proto
+    # TwinEdgeHealthPayload (cyberwave_contracts.telemetry_payloads), the
+    # topic's to_json / from_json. The backend validates incoming messages
+    # with it; the SDK encodes through it.
+    python_source: cyberwave-contracts/cyberwave_contracts/telemetry_payloads.py
+    # Published by the edge node's health loop.
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/telemetry_payloads_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/edge/health.py
+        language: python
+        # EdgeHealthCheck._publish_once;
+        # tests/test_publish_edge_health_contract.py checks it.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/edge/base.py
+        language: python
+        # BaseEdgeNode.publish_health, checked by the same test.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-cpp/src/cyberwave/edge/base_edge_node.cpp
+        language: cpp
+        # publish_health; tests/test_edge_contract_fixtures.cpp checks it, and
+        # pins the numeric keys it sends as strings.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-cpp/src/cyberwave/camera_streaming.cpp
+        language: cpp
+        # The camera streamer's heartbeat; tests/test_edge_contract_fixtures.cpp
+        # checks it where WebRTC is built.
+        sync: field_names
+
+  - id: telemetry.metrics.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/metrics.proto
+    # TwinMetricsPayload (cyberwave_contracts.telemetry_payloads), the
+    # topic's to_json / from_json. The backend validates incoming messages
+    # with it; the SDK encodes through it.
+    python_source: cyberwave-contracts/cyberwave_contracts/telemetry_payloads.py
+    # An open map of metric categories.
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/telemetry_payloads_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/mqtt/__init__.py
+        language: python
+        # publish_metrics and publish_readings;
+        # tests/test_publish_metrics_contract.py checks them. A bare-number
+        # reading is a strict xfail: publish_readings always sends {value, at}.
+        sync: field_names
+
+  - id: telemetry.joint_states.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/joint_states.proto
+    # BaseEdgeNode.publish_joint_states. No backend or Vector reader; the
+    # recorded joint state is joint.update.v1.
+    # TwinJointStatesPayload (cyberwave_contracts.telemetry_payloads), the
+    # topic's to_json / from_json. No backend reader; the SDK encodes through it.
+    python_source: cyberwave-contracts/cyberwave_contracts/telemetry_payloads.py
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/telemetry_payloads_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/edge/base.py
+        language: python
+        # BaseEdgeNode.publish_joint_states;
+        # tests/test_publish_joint_states_contract.py checks it.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-cpp/src/cyberwave/edge/base_edge_node.cpp
+        language: cpp
+        # publish_joint_states; tests/test_edge_contract_fixtures.cpp checks it.
+        # IMqttClient's default update_joints_state sends the joint/update shape
+        # on this topic, pinned there as a divergence.
+        sync: field_names
+
+  - id: telemetry.laserscan.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/laserscan.proto
+    # Published by the MuJoCo sim's range sensors and by Isaac (with its run
+    # identity); read by controller_sim_adapter. No SDK publisher.
+    # cyberwave-sim/tests/test_contract_payloads.py checks the sim's payload.
+    mirrors: []
+
+  - id: telemetry.pointcloud.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/v1/pointcloud.proto
+    # PointCloudPayload (cyberwave_contracts.telemetry_payloads), the
+    # topic's to_json / from_json. The backend reads the topic without it;
+    # the SDK encodes through it.
+    python_source: cyberwave-contracts/cyberwave_contracts/telemetry_payloads.py
+    # A family told apart by shape: the colored cloud (the backend's Celery
+    # fusion and the Python SDK's publish_pointcloud), its Redis-key variant,
+    # and SensorPointCloudPayload (the MuJoCo sim, Isaac and the C++ SDK's
+    # depth streamer). cyberwave-sim/tests/test_contract_payloads.py checks
+    # the sim's cloud; the C++ depth streamer is pinned by a parse variant in
+    # common/protobuf/tests/test_fixtures_parse.py only.
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/telemetry_payloads_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/mqtt/__init__.py
+        language: python
+        # publish_pointcloud; tests/test_publish_pointcloud_contract.py checks
+        # it against the colored fixture.
+        sync: field_names
+
+  - id: joint.update.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/joint/v1/update.proto
+    # JointAggregatedPayload (cyberwave_contracts.telemetry_payloads), the
+    # topic's to_json / from_json. The backend reads the topic without it;
+    # the SDK, and the MuJoCo sim's Zenoh joint_states
+    # feed, encode through it.
+    python_source: cyberwave-contracts/cyberwave_contracts/telemetry_payloads.py
+    # All joints by name (JointAggregatedPayload), or one joint
+    # (JointState, JointStatePayload in the backend).
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/telemetry_payloads_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sim/mqtt/state_egress.py
+        language: python
+        # The same-host Zenoh joint_states feed encodes through the package
+        # model, so there is no copy to drift;
+        # tests/test_state_payload_goldens.py pins what it sends.
+        sync: dependency
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/mqtt/__init__.py
+        language: python
+        # update_joints_state and update_joint_state;
+        # tests/test_publish_joint_update_contract.py checks both fixtures.
+        # Measured updates gain the source stamp (`source_timestamp_ns`,
+        # `clock_id`, `clock_epoch_offset_ns`, `rig_clock`) from
+        # utils/source_time.py enrich_joint_update, which moves a flat update
+        # under `positions`.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-cpp/mqtt/mqtt_client.cpp
+        language: cpp
+        # update_joints_state, update_joint_targets and update_joint_state;
+        # tests/test_mqtt_contract_fixtures.cpp checks them. A positions-only
+        # call sends the flat legacy shape, pinned as a divergence.
+        sync: field_names
+
+  - id: navigate.status.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/navigate/v1/status.proto
+    # NavigationStatusPayload (cyberwave_contracts.telemetry_payloads), the
+    # topic's to_json / from_json. The backend validates incoming messages
+    # with it; the SDK encodes through it.
+    python_source: cyberwave-contracts/cyberwave_contracts/telemetry_payloads.py
+    # Published by the sim and by BaseEdgeNode.publish_nav_status.
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/telemetry_payloads_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/edge/base.py
+        language: python
+        # BaseEdgeNode.publish_nav_status;
+        # tests/test_publish_nav_status_contract.py checks it.
+        sync: field_names
+      - path: cyberwave-sdks/cyberwave-cpp/src/cyberwave/edge/base_edge_node.cpp
+        language: cpp
+        # publish_nav_status; tests/test_edge_contract_fixtures.cpp checks it.
+        sync: field_names
+
+  - id: metrics.channel.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/twin/metrics/v1/channel.proto
+    # One metric channel per topic, `{channel}` the last segment. No
+    # backend reader.
+    # TwinMetricPayload (cyberwave_contracts.telemetry_payloads), the
+    # topic's to_json / from_json. No backend reader; the SDK encodes through it.
+    python_source: cyberwave-contracts/cyberwave_contracts/telemetry_payloads.py
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/telemetry_payloads_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/mqtt/__init__.py
+        language: python
+        # publish_metric; tests/test_publish_metrics_contract.py checks it.
+        sync: field_names
+
+  - id: object.pose.v1
+    owner: backend
+    schema_owner: protobuf
+    id_field: topic
+    proto_source: common/protobuf/proto/cyberwave/mqtt/environment/object/v1/pose.proto
+    # ObjectPosePayload (cyberwave_contracts.telemetry_payloads), the
+    # topic's to_json / from_json. The backend validates incoming messages
+    # with it; the MuJoCo sim encodes through it.
+    python_source: cyberwave-contracts/cyberwave_contracts/telemetry_payloads.py
+    # An environment object's pose, keyed by environment, not twin.
+    # No SDK publisher; the MuJoCo sim and Isaac send it.
+    # cyberwave-sim/tests/test_contract_payloads.py checks the sim's payload.
+    mirrors:
+      - path: cyberwave-sdks/cyberwave-python/cyberwave/telemetry_payloads_contracts.py
+        language: python
+        # python-sdk-gen.sh copies python_source; the publishers encode with it.
+        sync: generated
+      - path: cyberwave-backend/src/lib/mqtt_schemas.py
+        language: python
+        # Re-exports the package module, so there is no copy to drift.
+        sync: dependency
+      - path: cyberwave-sim/mqtt/state_egress.py
+        language: python
+        # _publish_object_pose encodes through the package model, so there is no copy to
+        # drift; tests/test_state_payload_goldens.py pins what it sends.
+        sync: dependency
 
   # --- Sections ---------------------------------------------------------------
   #
