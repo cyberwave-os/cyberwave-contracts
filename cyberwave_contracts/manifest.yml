@@ -171,9 +171,6 @@ contracts:
       - path: cyberwave-robot-format/cyberwave_robot_format/schema.py
         language: python
         sync: field_names
-      - path: cyberwave-sdks/cyberwave-python/cyberwave/schema.py
-        language: python
-        sync: field_names
       - path: common/protobuf/proto/cyberwave/geometry/v1/primitives.proto
         language: proto
         sync: field_names
@@ -191,9 +188,6 @@ contracts:
       - path: cyberwave-robot-format/cyberwave_robot_format/schema.py
         language: python
         sync: field_names
-      - path: cyberwave-sdks/cyberwave-python/cyberwave/schema.py
-        language: python
-        sync: field_names
       - path: common/protobuf/proto/cyberwave/geometry/v1/primitives.proto
         language: proto
         sync: field_names
@@ -206,9 +200,6 @@ contracts:
     schema: cyberwave-contracts/cyberwave_contracts/schemas/common.pose.v1.schema.json
     mirrors:
       - path: cyberwave-robot-format/cyberwave_robot_format/schema.py
-        language: python
-        sync: field_names
-      - path: cyberwave-sdks/cyberwave-python/cyberwave/schema.py
         language: python
         sync: field_names
       - path: common/protobuf/proto/cyberwave/geometry/v1/poses.proto
