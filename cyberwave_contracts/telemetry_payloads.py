@@ -3,11 +3,11 @@
 # scale, velocity and link states, metrics and sensor readings, GPS, edge
 # health, navigation status, joint updates, depth and point clouds, and the
 # telemetry session messages (cyberwave.mqtt.*.v1 in common/protobuf). It is
-# their to_json / from_json: `Model.model_validate(json)` decodes and checks a
-# message, `model_dump(mode="json", exclude_none=True)` encodes one. The
-# backend re-exports it from src/lib/mqtt_schemas.py, the SDK publishes
-# through its generated copy and the MuJoCo sim imports it, so none of them
-# spells the wire out field by field.
+# their from_json: `Model.model_validate(json)` decodes and checks a message,
+# and `encoding.to_json(model)` encodes one. The backend re-exports it from
+# src/lib/mqtt_schemas.py, the SDK publishes through its generated copy and
+# the MuJoCo sim imports it, so none of them spells the wire out field by
+# field.
 #
 # python-sdk-gen.sh strips these leading comment lines and copies the rest
 # into cyberwave-python/cyberwave/telemetry_payloads_contracts.py, so: pydantic
@@ -32,6 +32,7 @@ from pydantic import (
 )
 
 logger = logging.getLogger(__name__)
+
 
 #: The ``source_type`` values, as ``cyberwave_contracts.SourceType`` lists them.
 SourceTypeName = Literal[
@@ -70,26 +71,41 @@ class Quaternion(BaseModel):
     z: float = Field(default=0.0, description="Z component")
 
 
-# ===== Twin Messages =====
+class _Stamped(BaseModel):
+    """The send time most payloads carry."""
 
-
-class TwinPositionPayload(SourceTypeEnvelope):
-    """Payload for updating twin position."""
-
-    type: Literal["position"] | None = Field(default=None, description="Message type")
-    position: Vector3 = Field(..., description="3D position of the twin")
     timestamp: float | None = Field(
         default=None, description="Unix timestamp of the update"
     )
-    simulation_time_s: float | None = Field(
-        default=None, description="Simulation clock at the pose, in seconds (sim only)."
-    )
+
+
+class _SimRunStamped(_Stamped):
+    """A send time and the sim run that produced the message."""
+
     stream_instance_id: str | None = Field(
         default=None, description="The producing sim run (sim_<env>_<pid>)."
+    )
+
+
+class _PoseStamp(_SimRunStamped):
+    """The stamp of a twin's ``position`` and ``rotation``, which go out together."""
+
+    simulation_time_s: float | None = Field(
+        default=None, description="Simulation clock at the pose, in seconds (sim only)."
     )
     session_id: str | None = Field(
         default=None, description="Alias of stream_instance_id while readers migrate."
     )
+
+
+# ===== Twin Messages =====
+
+
+class TwinPositionPayload(SourceTypeEnvelope, _PoseStamp):
+    """Payload for updating twin position."""
+
+    type: Literal["position"] | None = Field(default=None, description="Message type")
+    position: Vector3 = Field(..., description="3D position of the twin")
 
     model_config: ClassVar[ConfigDict] = {
         "json_schema_extra": {
@@ -104,23 +120,11 @@ class TwinPositionPayload(SourceTypeEnvelope):
     }
 
 
-class TwinRotationPayload(SourceTypeEnvelope):
+class TwinRotationPayload(SourceTypeEnvelope, _PoseStamp):
     """Payload for updating twin rotation."""
 
     type: Literal["rotation"] | None = Field(default=None, description="Message type")
     rotation: Quaternion = Field(..., description="Rotation quaternion of the twin")
-    timestamp: float | None = Field(
-        default=None, description="Unix timestamp of the update"
-    )
-    simulation_time_s: float | None = Field(
-        default=None, description="Simulation clock at the pose, in seconds (sim only)."
-    )
-    stream_instance_id: str | None = Field(
-        default=None, description="The producing sim run (sim_<env>_<pid>)."
-    )
-    session_id: str | None = Field(
-        default=None, description="Alias of stream_instance_id while readers migrate."
-    )
 
     model_config: ClassVar[ConfigDict] = {
         "json_schema_extra": {
@@ -135,14 +139,11 @@ class TwinRotationPayload(SourceTypeEnvelope):
     }
 
 
-class TwinScalePayload(SourceTypeEnvelope):
+class TwinScalePayload(SourceTypeEnvelope, _Stamped):
     """Payload for updating twin scale."""
 
     type: Literal["scale"] | None = Field(default=None, description="Message type")
     scale: Vector3 = Field(..., description="3D scale factors of the twin")
-    timestamp: float | None = Field(
-        default=None, description="Unix timestamp of the update"
-    )
 
     model_config: ClassVar[ConfigDict] = {
         "json_schema_extra": {
@@ -157,7 +158,7 @@ class TwinScalePayload(SourceTypeEnvelope):
     }
 
 
-class TwinVelocityPayload(SourceTypeEnvelope):
+class TwinVelocityPayload(SourceTypeEnvelope, _Stamped):
     """A body's world 6D twist, sent by the sim only.
 
     On ``cyberwave/twin/{twin_uuid}/base_velocity`` for a twin's base link, and
@@ -171,9 +172,6 @@ class TwinVelocityPayload(SourceTypeEnvelope):
     )
     linear: Vector3 = Field(..., description="Linear velocity, m/s, world frame")
     angular: Vector3 = Field(..., description="Angular velocity, rad/s, world frame")
-    timestamp: float | None = Field(
-        default=None, description="Unix timestamp of the update"
-    )
 
 
 class LinkPose(BaseModel):
@@ -190,7 +188,7 @@ class LinkTwist(BaseModel):
     angular: Vector3
 
 
-class TwinLinkPosesPayload(SourceTypeEnvelope):
+class TwinLinkPosesPayload(SourceTypeEnvelope, _SimRunStamped):
     """Every link's world pose, on ``cyberwave/twin/{twin_uuid}/link_poses``.
 
     The sim's oracle channel, keyed by MJCF body name, root link first.
@@ -202,27 +200,18 @@ class TwinLinkPosesPayload(SourceTypeEnvelope):
     links: dict[str, LinkPose] = Field(..., description="Pose by MJCF body name")
     frame: str = Field(..., description="Frame the poses are in (world)")
     root_link: str = Field(..., description="MJCF name of the twin's root body")
-    stream_instance_id: str | None = Field(
-        default=None, description="The producing sim run (sim_<env>_<pid>)."
-    )
-    timestamp: float | None = Field(
-        default=None, description="Unix timestamp of the update"
-    )
 
 
-class TwinLinkVelocitiesPayload(SourceTypeEnvelope):
+class TwinLinkVelocitiesPayload(SourceTypeEnvelope, _Stamped):
     """Every link's world twist, on ``cyberwave/twin/{twin_uuid}/link_velocities``."""
 
     type: Literal["link_velocities"] = Field(
         default="link_velocities", description="Message type"
     )
     links: dict[str, LinkTwist] = Field(..., description="Twist by MJCF body name")
-    timestamp: float | None = Field(
-        default=None, description="Unix timestamp of the update"
-    )
 
 
-class TwinFreeJointStatePayload(SourceTypeEnvelope):
+class TwinFreeJointStatePayload(SourceTypeEnvelope, _Stamped):
     """A free joint's raw MuJoCo state, on ``cyberwave/twin/{twin_uuid}/free_joint_state``.
 
     The slices ``data.qpos[adr:adr+7]`` and ``data.qvel[adr:adr+6]`` verbatim,
@@ -236,9 +225,6 @@ class TwinFreeJointStatePayload(SourceTypeEnvelope):
     qvel: list[float] = Field(
         ..., min_length=6, max_length=6, description="[vx, vy, vz, wx, wy, wz]"
     )
-    timestamp: float | None = Field(
-        default=None, description="Unix timestamp of the update"
-    )
 
 
 # ===== Environment Object (procedural primitive) Messages =====
@@ -251,7 +237,7 @@ class TwinFreeJointStatePayload(SourceTypeEnvelope):
 OBJECT_POSE_TOPIC = "cyberwave/environment/{environment_uuid}/object/{object_id}/pose"
 
 
-class ObjectPosePayload(SourceTypeEnvelope):
+class ObjectPosePayload(SourceTypeEnvelope, _Stamped):
     """Payload for a non-twin environment object's world pose.
 
     Published by the simulator (``source_type="sim"``) on
@@ -267,9 +253,6 @@ class ObjectPosePayload(SourceTypeEnvelope):
     )
     position: Vector3 = Field(..., description="World position of the object")
     rotation: Quaternion = Field(..., description="World rotation quaternion")
-    timestamp: float | None = Field(
-        default=None, description="Unix timestamp of the update"
-    )
 
     model_config: ClassVar[ConfigDict] = {
         "json_schema_extra": {
@@ -773,7 +756,7 @@ class TwinGpsPayload(SourceTypeEnvelope):
 # ===== Navigation Messages =====
 
 
-class NavigationStatusPayload(BaseModel):
+class NavigationStatusPayload(_Stamped):
     """Payload for navigation status updates."""
 
     action_id: str = Field(..., description="Action ID for the navigation command")
@@ -791,9 +774,6 @@ class NavigationStatusPayload(BaseModel):
     source_type: SourceTypeName | None = Field(
         default=None,
         description="Source of the status update: 'edge', 'sim', 'sim_tele', etc.",
-    )
-    timestamp: float | None = Field(
-        default=None, description="Unix timestamp of the update"
     )
 
     model_config = {

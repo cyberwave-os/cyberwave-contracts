@@ -1,9 +1,9 @@
 # Hand-written, not generated: this module OWNS the Python reading of the
 # frame_poses, frame_twists, frame_accelerations and imu MQTT payloads
 # (cyberwave.mqtt.twin.v1.TwinFrame*Payload and TwinImuPayload in
-# common/protobuf). It is their to_json / from_json:
-# `Model.model_validate(json)` decodes and checks a message,
-# `model_dump(mode="json", exclude_none=True)` encodes one. The backend
+# common/protobuf). It is their from_json:
+# `Model.model_validate(json)` decodes and checks a message, and
+# `encoding.to_json(model)` encodes one. The backend
 # re-exports it from src/lib/mqtt_schemas.py, the SDK publishes through its
 # generated copy and the MuJoCo sim imports it, so none of them spells the
 # wire out field by field.
