@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.cyberwave.com/environment.settings.camera_fps.v1.schema.json",
+  "title": "Environment camera frame rate",
+  "description": "Frames per simulated second an Isaac run renders every camera and the viewport at, whatever rate they declare, when the start request sets no timing.rendering_dt. Unset, each camera keeps its own rate, capped at the plant's default (15). Stored as a bare integer.",
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 30
+}

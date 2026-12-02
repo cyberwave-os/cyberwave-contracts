@@ -1158,6 +1158,17 @@ contracts:
     python_source: cyberwave-backend/src/lib/simulation_backends.py
     mirrors: []
 
+  # Camera frames per simulated second for an Isaac run; a bare integer, 1 to 30.
+  - id: environment.settings.camera_fps.v1
+    kind: section
+    owner: backend
+    schema_owner: json_schema
+    location: Environment.settings.camera_fps
+    section_kind: configuration
+    schema: cyberwave-contracts/cyberwave_contracts/sections/environment.settings.camera_fps.v1.schema.json
+    python_source: cyberwave-backend/src/lib/simulation_backends.py
+    mirrors: []
+
   # Public live embed; written by update_embed, which owns the rules the schema cannot say.
   - id: environment.settings.embed.v1
     kind: section

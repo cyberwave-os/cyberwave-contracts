@@ -113,9 +113,9 @@ def _unmodelled(spec: dict[str, Any], *, root: bool = False) -> list[str]:
 
 
 def _is_container_root(spec: dict[str, Any]) -> bool:
-    """A root that is a list, a reference to a vocabulary, or a map with no properties."""
+    """A root that is a list, a scalar, a reference to a vocabulary, or a map with no properties."""
     return (
-        spec.get("type") == "array"
+        spec.get("type") in ("array", *_PRIMITIVES)
         or "$ref" in spec
         or (
             not _declares_object_properties(spec)

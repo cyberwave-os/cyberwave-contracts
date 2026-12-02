@@ -51,6 +51,9 @@ from cyberwave_contracts.models.environment_area_v1 import (
 from cyberwave_contracts.models.environment_procedural_primitive_v1 import (
     EnvironmentProceduralPrimitiveV1,
 )
+from cyberwave_contracts.models.environment_settings_camera_fps_v1 import (
+    EnvironmentSettingsCameraFpsV1,
+)
 from cyberwave_contracts.models.environment_settings_embed_v1 import (
     EnvironmentSettingsEmbedV1,
     EnvironmentSettingsEmbedV1Camera,
@@ -207,6 +210,7 @@ MODELS_BY_CONTRACT_ID = {
     "common.vector3.v1": CommonVector3V1,
     "environment.area.v1": EnvironmentAreaV1,
     "environment.procedural_primitive.v1": EnvironmentProceduralPrimitiveV1,
+    "environment.settings.camera_fps.v1": EnvironmentSettingsCameraFpsV1,
     "environment.settings.embed.v1": EnvironmentSettingsEmbedV1,
     "environment.settings.geo.v1": EnvironmentSettingsGeoV1,
     "environment.settings.missions.v1": EnvironmentSettingsMissionsV1,
@@ -252,6 +256,7 @@ __all__ = [
     "EnvironmentAreaV1",
     "EnvironmentAreaV1Source",
     "EnvironmentProceduralPrimitiveV1",
+    "EnvironmentSettingsCameraFpsV1",
     "EnvironmentSettingsEmbedV1",
     "EnvironmentSettingsEmbedV1Camera",
     "EnvironmentSettingsGeoV1",

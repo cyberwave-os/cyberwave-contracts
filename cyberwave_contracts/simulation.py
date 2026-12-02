@@ -262,10 +262,10 @@ TIMING_RANGE_SELF_HIT_FALLBACK = "range_self_hit_fallback"
 #: (640x480). Off by default, because frames are software-rendered and a large
 #: camera costs real-time factor; only ``true`` is ever sent.
 TIMING_FULL_CAMERA_RESOLUTION = "full_camera_resolution"
-#: Isaac only: simulated seconds between rendered frames. Cameras render on
-#: one shared clock at ``1 / rendering_dt`` (a camera authored slower keeps
-#: its own rate), decoupled from the physics ``dt`` -- the plant's
-#: counterpart of Isaac's ``SimulationContext(rendering_dt=...)``.
+#: Isaac only: simulated seconds between rendered frames. Every camera and the
+#: viewport render at ``1 / rendering_dt``, whatever rate they declare,
+#: decoupled from the physics ``dt`` -- the plant's counterpart of Isaac's
+#: ``SimulationContext(rendering_dt=...)``.
 TIMING_RENDERING_DT = "rendering_dt"
 
 #: ``Physics.extensions`` key carrying Isaac solver settings (the Isaac

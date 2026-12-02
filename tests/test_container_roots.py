@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from cyberwave_contracts._generate import Generator
 from cyberwave_contracts.models import (
+    EnvironmentSettingsCameraFpsV1,
     EnvironmentSettingsEmbedV1,
     EnvironmentSettingsMissionsV1,
     EnvironmentSettingsSimulatorV1,
@@ -29,6 +30,11 @@ def test_a_list_root_is_a_root_model_of_its_item() -> None:
 def test_a_map_root_is_a_root_model_of_its_values() -> None:
     source = _source({"type": "object", "additionalProperties": {"type": "number"}})
     assert "RootModel[dict[str, Number]]" in source
+
+
+def test_a_scalar_root_is_a_root_model_of_its_bounded_type() -> None:
+    source = _source({"type": "integer", "minimum": 1, "maximum": 30})
+    assert "RootModel[Annotated[Integer, Field(ge=1, le=30)]]" in source
 
 
 def test_an_array_def_is_the_list_it_describes_not_an_open_class() -> None:
@@ -66,6 +72,13 @@ def test_a_bare_value_section_validates_through_its_vocabulary() -> None:
     assert EnvironmentSettingsSimulatorV1.model_validate("isaac").root.root == "isaac"
     with pytest.raises(ValidationError):
         EnvironmentSettingsSimulatorV1.model_validate("mjwarp")
+
+
+def test_the_camera_fps_section_is_a_whole_number_from_1_to_30() -> None:
+    assert EnvironmentSettingsCameraFpsV1.model_validate(10).root == 10
+    for bad in (0, 31, 12.5, "10", True, None):
+        with pytest.raises(ValidationError):
+            EnvironmentSettingsCameraFpsV1.model_validate(bad)
 
 
 def test_list_and_map_sections_validate_their_elements() -> None:
